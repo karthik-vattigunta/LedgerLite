@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from .enums import AccountType, Currency, Direction, KYCStatus
-from .errors import CurrencyMissmatchError, SameAccountTransferError
+from .errors import CurrencyMismatchError, SameAccountTransferError
 from .money import Money
 
 
@@ -33,7 +33,7 @@ class Account:
     def post(self, entry: LedgerEntry) -> None:
         """Add an entry to this account's history."""
         if entry.money.currency != self.currency:
-            raise CurrencyMissmatchError(self.currency, entry.money.currency)
+            raise CurrencyMismatchError(self.currency, entry.money.currency)
         self.entries.append(entry)
 
     def balance(self) -> Decimal:
@@ -59,7 +59,7 @@ class Transfer:
         # Check both sides up front, so a transfer never half-happens.
         for account in (self.source, self.destination):
             if self.money.currency != account.currency:
-                raise CurrencyMissmatchError(account.currency, self.money.currency)
+                raise CurrencyMismatchError(account.currency, self.money.currency)
 
     def execute(self) -> None:
         """Record the transfer as two matching entries (double-entry)."""

@@ -2,7 +2,7 @@ import unittest
 from decimal import Decimal
 
 from ledgerlite.enums import AccountType, Currency, Direction, KYCStatus
-from ledgerlite.errors import CurrencyMissmatchError, SameAccountTransferError
+from ledgerlite.errors import CurrencyMismatchError, SameAccountTransferError
 from ledgerlite.models import Account, Customer, LedgerEntry, Transfer
 from ledgerlite.money import Money
 
@@ -48,7 +48,7 @@ class TestAccount(unittest.TestCase):
     def test_posting_wrong_currency_is_rejected(self):
         account = make_account("A1", Currency.USD)
         euros = Money(Decimal("10"), Currency.EUR)
-        with self.assertRaises(CurrencyMissmatchError):
+        with self.assertRaises(CurrencyMismatchError):
             account.post(LedgerEntry("A1", euros, Direction.CREDIT))
 
     def test_savings_account_type(self):
@@ -84,19 +84,19 @@ class TestTransfer(unittest.TestCase):
     def test_transfer_currency_must_match_source(self):
         src = make_account("A1", Currency.EUR)
         dst = make_account("A2", Currency.USD)
-        with self.assertRaises(CurrencyMissmatchError):
+        with self.assertRaises(CurrencyMismatchError):
             Transfer(src, dst, usd("10"))
 
     def test_transfer_currency_must_match_destination(self):
         src = make_account("A1", Currency.USD)
         dst = make_account("A2", Currency.EUR)
-        with self.assertRaises(CurrencyMissmatchError):
+        with self.assertRaises(CurrencyMismatchError):
             Transfer(src, dst, usd("10"))
 
     def test_failed_transfer_leaves_no_entries(self):
         src = make_account("A1", Currency.USD)
         dst = make_account("A2", Currency.EUR)
-        with self.assertRaises(CurrencyMissmatchError):
+        with self.assertRaises(CurrencyMismatchError):
             Transfer(src, dst, usd("10")).execute()
         self.assertEqual(src.entries, [])
 

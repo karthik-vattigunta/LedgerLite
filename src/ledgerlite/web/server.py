@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 from ..enums import AccountType, Currency, Direction, KYCStatus
-from ..errors import LedgeError
+from ..errors import LedgerError
 from ..models import Account, Customer, LedgerEntry, Transfer
 from ..money import Money
 
@@ -260,7 +260,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             money = Money(amount, source.currency)
             Transfer(source, destination, money).execute()
-        except LedgeError as error:
+        except LedgerError as error:
             self.send_json(422, problem(422, "Transfer rejected", str(error)))
             return
 
