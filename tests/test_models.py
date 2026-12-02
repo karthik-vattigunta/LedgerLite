@@ -2,7 +2,7 @@ import unittest
 from decimal import Decimal
 
 from ledgerlite.enums import AccountType, Currency, Direction, KYCStatus
-from ledgerlite.errors import CurrencyMissmatchError, SameAccountTransferError
+from ledgerlite.errors import CurrencyMissmatchError, SameAccountTransferError, UnverifiedCustomerError
 from ledgerlite.models import Account, Customer, LedgerEntry, Transfer
 from ledgerlite.money import Money
 
@@ -99,6 +99,14 @@ class TestTransfer(unittest.TestCase):
         with self.assertRaises(CurrencyMissmatchError):
             Transfer(src, dst, usd("10")).execute()
         self.assertEqual(src.entries, [])
+
+    def test_pending_sender_is_rejected(self):
+        pending = Customer("C2", "venkata", KYCStatus.PENDING)
+        verified = Customer("C1", "karthik", KYCStatus.VERIFIED)
+        source = Account("A1", pending, AccountType.CHECKING, Currency.USD)
+        destination = Account("A2", verified, AccountType.CHECKING, Currency.USD)
+        with self.assertRaises(UnverifiedCustomerError):
+            Transfer(source, destination, Money(Decimal("10.00"), Currency.USD))
 
 
 if __name__ == "__main__":

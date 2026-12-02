@@ -36,3 +36,10 @@ class InvalidMoneyError(LedgerError):
     def __init__(self, reason:str):
         self.reason = reason
         super().__init__(f"Invalid money: {reason}")
+
+class UnverifiedCustomerError(LedgerError):
+    """A customer who is not KYC-verified tried to move money."""
+
+    def __init__(self, customer_id: str):
+        self.customer_id = customer_id
+        super().__init__(f"Customer {customer_id} is not KYC-verified")

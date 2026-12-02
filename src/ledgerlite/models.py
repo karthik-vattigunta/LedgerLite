@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from .enums import AccountType, Currency, Direction, KYCStatus
-from .errors import CurrencyMissmatchError, SameAccountTransferError
+from .errors import CurrencyMissmatchError, SameAccountTransferError, UnverifiedCustomerError
 from .money import Money
 
 
@@ -57,6 +57,8 @@ class Transfer:
         if self.source.account_id == self.destination.account_id:
             raise SameAccountTransferError(self.source.account_id)
         # Check both sides up front, so a transfer never half-happens.
+        if self.source.owner.kyc_status != KYCStatus.VERIFIED:
+            raise UnverifiedCustomerError(self.source.owner.customer_id)
         for account in (self.source, self.destination):
             if self.money.currency != account.currency:
                 raise CurrencyMissmatchError(account.currency, self.money.currency)
