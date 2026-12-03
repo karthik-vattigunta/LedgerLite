@@ -1,4 +1,4 @@
-""" Domain errors: each class names the bussiness rule that was broken."""
+"""Domain errors: each class names the bussiness rule that was broken."""
 
 from decimal import Decimal
 
@@ -6,38 +6,43 @@ from .enums import Currency
 
 
 class LedgerError(Exception):
-    """ Base class for every rule the ledger refuses to break."""
+    """Base class for every rule the ledger refuses to break."""
+
 
 class InvalidAmountError(LedgerError):
-    """ An amount was zero or negative."""
+    """An amount was zero or negative."""
 
     def __init__(self, amount: Decimal):
         self.amount = amount
         super().__init__(f"Amount must be greater than zero, got {amount}")
 
-class CurrencyMissmatchError(LedgerError):
-    """ Money was in one currency was used where need to use other currency was required.."""
 
-    def __init__(self, expected:Currency, got:Currency):
+class CurrencyMissmatchError(LedgerError):
+    """Money was in one currency was used where need to use other currency was required.."""
+
+    def __init__(self, expected: Currency, got: Currency):
         self.expected = expected
         self.got = got
         super().__init__(
             f"Currency mismatch: expected {expected.value}, got {got.value}"
         )
 
-class SameAccountTransferError(LedgerError):
-    """ A transfer was being happening in the same account. """
 
-    def __init__(self, account_id:str):
+class SameAccountTransferError(LedgerError):
+    """A transfer was being happening in the same account."""
+
+    def __init__(self, account_id: str):
         self.account_id = account_id
         super().__init__(f"Cannot transfer from account {account_id} to itself.")
+
 
 class InvalidMoneyError(LedgerError):
     """money was build from the wrong kind of value (float, str, NaN, string currency)"""
 
-    def __init__(self, reason:str):
+    def __init__(self, reason: str):
         self.reason = reason
         super().__init__(f"Invalid money: {reason}")
+
 
 class UnverifiedCustomerError(LedgerError):
     """A customer who is not KYC-verified tried to move money."""

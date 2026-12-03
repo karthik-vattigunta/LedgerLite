@@ -9,14 +9,17 @@ class Currency(Enum):
     INR = "INR"
     GBP = "GBP"
 
+
 class KYCStatus(Enum):
     PENDING = "PENDING"
     VERIFIED = "VERIFIED"
     REJECTED = "REJECTED"
 
+
 class AccountType(Enum):
     CHECKING = "CHECKING"
     SAVINGS = "SAVINGS"
+
 
 class Direction(Enum):
     DEBIT = "debit"
