@@ -1,7 +1,9 @@
 """ Domain errors: each class names the bussiness rule that was broken."""
 
 from decimal import Decimal
+
 from .enums import Currency
+
 
 class LedgerError(Exception):
     """ Base class for every rule the ledger refuses to break."""

@@ -5,6 +5,7 @@ from ledgerlite.enums import Currency
 from ledgerlite.errors import InvalidAmountError, InvalidMoneyError
 from ledgerlite.money import Money
 
+
 class TestMoneyIsStrict(unittest.TestCase):
     def test_float_amount_is_rejected(self):
         with self.assertRaises(InvalidMoneyError):

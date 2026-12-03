@@ -2,7 +2,11 @@ import unittest
 from decimal import Decimal
 
 from ledgerlite.enums import AccountType, Currency, Direction, KYCStatus
-from ledgerlite.errors import CurrencyMissmatchError, SameAccountTransferError, UnverifiedCustomerError
+from ledgerlite.errors import (
+    CurrencyMissmatchError,
+    SameAccountTransferError,
+    UnverifiedCustomerError,
+)
 from ledgerlite.models import Account, Customer, LedgerEntry, Transfer
 from ledgerlite.money import Money
 

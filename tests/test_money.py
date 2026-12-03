@@ -6,6 +6,7 @@ from ledgerlite.enums import Currency
 from ledgerlite.errors import InvalidAmountError, LedgerError
 from ledgerlite.money import Money
 
+
 class TestFloatVsDecimal(unittest.TestCase):
 
     def test_float_addition_is_inexact(self):
