@@ -3,7 +3,7 @@ from dataclasses import FrozenInstanceError
 from decimal import Decimal
 
 from ledgerlite.enums import Currency
-from ledgerlite.errors import InvalidAmountError, LedgeError
+from ledgerlite.errors import InvalidAmountError, LedgerError
 from ledgerlite.money import Money
 
 class TestFloatVsDecimal(unittest.TestCase):
@@ -33,7 +33,7 @@ class TestMoney(unittest.TestCase):
             Money(Decimal("-5"), Currency.USD)
 
     def test_invalid_amount_is_a_ledger_error(self):
-        with self.assertRaises(LedgeError):
+        with self.assertRaises(LedgerError):
             Money(Decimal("-1"), Currency.USD)
 
     def test_money_is_immutable(self):

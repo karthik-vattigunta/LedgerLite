@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 from ..enums import AccountType, Currency, Direction, KYCStatus
-from ..errors import LedgeError
+from ..errors import LedgerError
 from ..models import Account, Customer, LedgerEntry, Transfer
 from ..money import Money
 
@@ -161,6 +161,12 @@ class Handler(BaseHTTPRequestHandler):
     # ---- POST ---------------------------------------------------------------
 
     def do_POST(self) -> None:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self.send_json(400, problem(400, "Bad Request", "Invalid Content-Length"))
+            return
+        raw = self.rfile.read(length)
         if self.reject_if_not_acceptable():
             return
 
@@ -181,15 +187,6 @@ class Handler(BaseHTTPRequestHandler):
                 ),
             )
             return
-
-        # 2. Content-Length tells us exactly how many bytes the body has.
-        #    Without it we would not know where the body ends.
-        try:
-            length = int(self.headers.get("Content-Length", "0"))
-        except ValueError:
-            self.send_json(400, problem(400, "Bad Request", "Invalid Content-Length"))
-            return
-        raw = self.rfile.read(length)
 
         # 3. Syntax: is it valid JSON at all?  Broken syntax -> 400.
         try:
@@ -260,7 +257,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             money = Money(amount, source.currency)
             Transfer(source, destination, money).execute()
-        except LedgeError as error:
+        except LedgerError as error:
             self.send_json(422, problem(422, "Transfer rejected", str(error)))
             return
 
