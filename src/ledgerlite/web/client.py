@@ -10,18 +10,22 @@ import httpx
 
 BASE_URL = "http://127.0.0.1:8000"
 
-TRANSFER = {"from_account_id":"A1", "to_account_id":"A2", "amount":"40.00"}
+TRANSFER = {"from_account_id": "A1", "to_account_id": "A2", "amount": "40.00"}
 JSON = {"Content-Type": "application/json"}
 
-def show(title:str, response: httpx.Response) -> None:
-    """ Print the request, the status and  the main headers """
+
+def show(title: str, response: httpx.Response) -> None:
+    """Print the request, the status and  the main headers"""
     print(f"\n=={title}")
-    print(f"{response.request.method} {response.request.url.path} "
-          f"{response.status_code} {response.reason_phrase}")
+    print(
+        f"{response.request.method} {response.request.url.path} "
+        f"{response.status_code} {response.reason_phrase}"
+    )
     for name in ("content-type", "content-length"):
         if name in response.headers:
             print(f"{name}: {response.headers[name]}")
     print(f"  body:{response.text}")
+
 
 def main() -> None:
     with httpx.Client(base_url=BASE_URL, timeout=5.0) as client:
@@ -71,6 +75,7 @@ def main() -> None:
         print(f"\n== Timeout after 2s: {type(error).__name__}")
     except httpx.HTTPError as error:
         print(f"\n== Request failed before the timeout: {type(error).__name__}")
+
 
 if __name__ == "__main__":
     try:

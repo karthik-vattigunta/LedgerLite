@@ -17,7 +17,6 @@ def make_account(balance: str | None = None) -> Account:
 
 
 class TestSeedAccounts(unittest.TestCase):
-
     def test_a1_and_a2_exist(self):
         self.assertEqual(set(seed_accounts()), {"A1", "A2"})
 
@@ -34,7 +33,6 @@ class TestSeedAccounts(unittest.TestCase):
 
 
 class TestAccountToDict(unittest.TestCase):
-
     def test_fields(self):
         result = account_to_dict(make_account("25.50"))
         self.assertEqual(result["id"], "A9")
