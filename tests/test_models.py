@@ -2,7 +2,11 @@ import unittest
 from decimal import Decimal
 
 from ledgerlite.enums import AccountType, Currency, Direction, KYCStatus
-from ledgerlite.errors import CurrencyMissmatchError, SameAccountTransferError, UnverifiedCustomerError
+from ledgerlite.errors import (
+    CurrencyMissmatchError,
+    SameAccountTransferError,
+    UnverifiedCustomerError,
+)
 from ledgerlite.models import Account, Customer, LedgerEntry, Transfer
 from ledgerlite.money import Money
 
@@ -18,7 +22,6 @@ def usd(amount: str) -> Money:
 
 
 class TestCustomer(unittest.TestCase):
-
     def test_kyc_defaults_to_pending(self):
         customer = Customer("C1", "deft")
         self.assertEqual(customer.kyc_status, KYCStatus.PENDING)
@@ -29,7 +32,6 @@ class TestCustomer(unittest.TestCase):
 
 
 class TestAccount(unittest.TestCase):
-
     def test_new_account_has_zero_balance(self):
         self.assertEqual(make_account("A1").balance(), Decimal("0"))
 
@@ -58,7 +60,6 @@ class TestAccount(unittest.TestCase):
 
 
 class TestTransfer(unittest.TestCase):
-
     def test_transfer_moves_money(self):
         src = make_account("A1")
         dst = make_account("A2")

@@ -4,7 +4,11 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from .enums import AccountType, Currency, Direction, KYCStatus
-from .errors import CurrencyMissmatchError, SameAccountTransferError, UnverifiedCustomerError
+from .errors import (
+    CurrencyMissmatchError,
+    SameAccountTransferError,
+    UnverifiedCustomerError,
+)
 from .money import Money
 
 
