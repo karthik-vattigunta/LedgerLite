@@ -50,3 +50,37 @@ class UnverifiedCustomerError(LedgerError):
     def __init__(self, customer_id: str):
         self.customer_id = customer_id
         super().__init__(f"Customer {customer_id} is not KYC-verified")
+
+
+class CustomerNotFoundError(LedgerError):
+    """No customer with this id exists."""
+
+    def __init__(self, customer_id: str):
+        self.customer_id = customer_id
+        super().__init__(f"Customer {customer_id} not found")
+
+
+class AccountNotFoundError(LedgerError):
+    """No account with this id exists."""
+
+    def __init__(self, account_id: str):
+        self.account_id = account_id
+        super().__init__(f"Account {account_id} not found")
+
+
+class InsufficientFundsError(LedgerError):
+    """The source account doesn't have enough money for the transfer."""
+
+    def __init__(self, account_id: str, balance: Decimal, requested: Decimal):
+        self.account_id = account_id
+        self.balance = balance
+        self.requested = requested
+        super().__init__(f"Account {account_id} has {balance}, cannot send {requested}")
+
+
+class DuplicateTransferError(LedgerError):
+    """A transfer with this reference was already made."""
+
+    def __init__(self, reference: str):
+        self.reference = reference
+        super().__init__(f"Transfer reference {reference} was already used")

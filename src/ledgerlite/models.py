@@ -25,6 +25,13 @@ class LedgerEntry:
     money: Money
     direction: Direction
 
+    @property
+    def signed_amount(self) -> Decimal:
+        """Credit = +amount, debit = -amount. Lets us add entries together."""
+        if self.direction == Direction.CREDIT:
+            return self.money.amount
+        return -self.money.amount
+
 
 @dataclass
 class Account:
