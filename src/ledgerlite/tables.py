@@ -29,7 +29,7 @@ class CustomerRow(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     full_name: Mapped[str] = mapped_column(Text)
-    email: Mapped[str] = mapped_column(Text,unique=True)
+    email: Mapped[str] = mapped_column(Text, unique=True)
     kyc_status: Mapped[str] = mapped_column(Text, server_default="PENDING")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -37,11 +37,14 @@ class CustomerRow(Base):
 
     accounts: Mapped[list["AccountRow"]] = relationship(back_populates="customer")
 
+
 class AccountRow(Base):
     __tablename__ = "accounts"
     __table_args__ = (
         CheckConstraint("account_number ~ '^[0-9]{10}$'", name="ck_accounts_number"),
-        CheckConstraint("account_type IN ('CHECKING', 'SAVINGS')", name="ck_accounts_type"),
+        CheckConstraint(
+            "account_type IN ('CHECKING', 'SAVINGS')", name="ck_accounts_type"
+        ),
         CheckConstraint(
             "currency IN ('USD', 'EUR', 'INR', 'GBP')", name="ck_accounts_currency"
         ),
@@ -58,6 +61,7 @@ class AccountRow(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     customer: Mapped["CustomerRow"] = relationship(back_populates="accounts")
+
 
 class TransferRow(Base):
     __tablename__ = "transfers"

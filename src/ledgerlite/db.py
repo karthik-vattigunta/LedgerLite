@@ -9,7 +9,8 @@ from .config import database_url
 
 
 class Base(DeclarativeBase):
-    """ Every model inherits from this. base.metadata = the list of all tables"""
+    """Every model inherits from this. base.metadata = the list of all tables"""
+
 
 engine = create_engine(
     database_url(),
@@ -20,7 +21,8 @@ engine = create_engine(
 
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
+
 def get_session() -> Iterator[Session]:
-    """ one session per request: open it, hand it out, always close it """
+    """one session per request: open it, hand it out, always close it"""
     with SessionLocal() as session:
         yield session
