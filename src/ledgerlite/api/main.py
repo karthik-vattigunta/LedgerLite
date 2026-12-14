@@ -75,9 +75,7 @@ def problem(
         "instance": request.url.path,
         **extra,
     }
-    return JSONResponse(
-        body, status_code=status, media_type="application/problem+json"
-    )
+    return JSONResponse(body, status_code=status, media_type="application/problem+json")
 
 
 @app.exception_handler(LedgerError)

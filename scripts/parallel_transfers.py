@@ -45,7 +45,9 @@ def setup(run_id: str) -> tuple[int, int]:
 
         # Opening deposit, written directly (setup only). It's still double-entry:
         # the funding account plays the bank and goes negative by 500.
-        repo.add_transfer(f"fund-{run_id}", funding.id, source.id, STARTING_BALANCE, "USD")
+        repo.add_transfer(
+            f"fund-{run_id}", funding.id, source.id, STARTING_BALANCE, "USD"
+        )
         repo.commit()
         return source.id, target.id
 

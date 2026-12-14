@@ -19,7 +19,7 @@ class SqlAccountsRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    #---- customers and accounts ------------------------------
+    # ---- customers and accounts ------------------------------
 
     def get_customer(self, customer_id: int) -> CustomerRow | None:
         return self.session.get(CustomerRow, customer_id)
@@ -28,7 +28,7 @@ class SqlAccountsRepository:
         return self.session.get(AccountRow, account_id)
 
     def add_account(
-            self, customer_id: int, account_number:str, account_type:str, currency: str
+        self, customer_id: int, account_number: str, account_type: str, currency: str
     ) -> AccountRow:
         row = AccountRow(
             customer_id=customer_id,
@@ -41,29 +41,28 @@ class SqlAccountsRepository:
         return row
 
     def lock_accounts(self, account_ids: list[int]) -> dict[int, AccountRow]:
-        """ Lock these account rows until the transcation end.
+        """Lock these account rows until the transcation end.
         ORDER BY id = every transfer locks acounts in the same order,
         so two transfers can never wait for each other (no deadlock"""
-
 
         stmt = (
             select(AccountRow)
             .where(AccountRow.id.in_(account_ids))
             .order_by(AccountRow.id)
-            #.with_for_update()
+            # .with_for_update()
         )
         return {row.id: row for row in self.session.scalars(stmt)}
 
     # ---- balances and transfers --------------------
 
     def balance(self, account_id: int) -> Decimal:
-        """ Credits minus debts, calculated from the ledger ( never stored)."""
+        """Credits minus debts, calculated from the ledger ( never stored)."""
         signed = case(
-            (LedgerEntryRow.direction == "credit",LedgerEntryRow.amount),
+            (LedgerEntryRow.direction == "credit", LedgerEntryRow.amount),
             else_=-LedgerEntryRow.amount,
         )
         total = self.session.scalar(
-            select(func.coalesce(func.sum(signed),0)).where(
+            select(func.coalesce(func.sum(signed), 0)).where(
                 LedgerEntryRow.account_id == account_id
             )
         )
@@ -76,14 +75,14 @@ class SqlAccountsRepository:
         return found is not None
 
     def add_transfer(
-            self,
-            reference: str,
-            from_account_id: int,
-            to_account_id: int,
-            amount: Decimal,
-            currency: str,
+        self,
+        reference: str,
+        from_account_id: int,
+        to_account_id: int,
+        amount: Decimal,
+        currency: str,
     ) -> TransferRow:
-        """ save 1 transfer + its 2 ledger entries (debt and credit"""
+        """save 1 transfer + its 2 ledger entries (debt and credit"""
 
         transfer = TransferRow(
             reference=reference,
@@ -94,13 +93,13 @@ class SqlAccountsRepository:
         )
         transfer.entries = [
             LedgerEntryRow(
-                account_id = from_account_id,
+                account_id=from_account_id,
                 direction="debit",
                 amount=amount,
                 currency=currency,
             ),
             LedgerEntryRow(
-                account_id = to_account_id,
+                account_id=to_account_id,
                 direction="credit",
                 amount=amount,
                 currency=currency,
@@ -115,15 +114,15 @@ class SqlAccountsRepository:
             raise
         return transfer
 
-    #----- statement (fitlering + keyset pagination) ---------------------
+    # ----- statement (fitlering + keyset pagination) ---------------------
 
     def statement(
-            self,
-            account_id: int,
-            date_from: datetime,
-            date_to: datetime,
-            limit: int,
-            after: tuple[datetime, int] | None = None,
+        self,
+        account_id: int,
+        date_from: datetime,
+        date_to: datetime,
+        limit: int,
+        after: tuple[datetime, int] | None = None,
     ) -> list[LedgerEntryRow]:
         """One page of entries with date_from <= created_at < date_to.
 
