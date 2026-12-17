@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  unit:
+    name: Lint + unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true          # was "enable-catch" (typo) before
+
+      - name: Install Python and dependencies
+        run: |
+          uv python install 3.13
+          uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Format check
+        run: uv run ruff format --check .
+
+      - name: Unit tests (no Docker)
+        run: uv run pytest -m "not integration" -q
+
+  integration:
+    name: Integration tests + coverage
+    runs-on: ubuntu-latest
+    needs: unit                       # only runs if "unit" passed
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Python and dependencies
+        run: |
+          uv python install 3.13
+          uv sync --locked
+
+      - name: All tests against real Postgres (Testcontainers) with coverage gate
+        run: uv run pytest --cov=ledgerlite --cov-report=term-missing --cov-fail-under=80

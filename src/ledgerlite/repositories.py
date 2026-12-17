@@ -49,7 +49,7 @@ class SqlAccountsRepository:
             select(AccountRow)
             .where(AccountRow.id.in_(account_ids))
             .order_by(AccountRow.id)
-            # .with_for_update()
+            .with_for_update()
         )
         return {row.id: row for row in self.session.scalars(stmt)}
 
