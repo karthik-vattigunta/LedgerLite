@@ -9,13 +9,13 @@ from collections.abc import Iterator
 from decimal import Decimal
 
 import pytest
-from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from testcontainers.community.postgres import PostgresContainer
 
+from alembic import command
 from ledgerlite.api.main import app
 from ledgerlite.db import get_session
 from ledgerlite.enums import AccountType, Currency
@@ -25,14 +25,16 @@ from ledgerlite.tables import CustomerRow
 
 IMAGE = "pgvector/pgvector:pg17"
 
+
 @pytest.fixture(scope="session")
 def postgres_url() -> Iterator[str]:
     """Start postgress once with the whole run and create the tables with alembic"""
     with PostgresContainer(IMAGE, driver="psycopg") as pg:
         url = pg.get_connection_url()
         os.environ["DATABASE_URL"] = url
-        command.upgrade(Config("alembic.ini"),"head")
+        command.upgrade(Config("alembic.ini"), "head")
         yield url
+
 
 @pytest.fixture(scope="session")
 def session_factory(postgres_url):
@@ -41,11 +43,13 @@ def session_factory(postgres_url):
     yield sessionmaker(engine, expire_on_commit=False)
     engine.dispose()
 
+
 # test data m,anagment every test starts with the empty tables
+
 
 @pytest.fixture(autouse=True)
 def clean_tables(session_factory) -> None:
-    """ Before EVERY test: empty all tables."""
+    """Before EVERY test: empty all tables."""
     with session_factory() as session:
         session.execute(
             text(
@@ -54,14 +58,15 @@ def clean_tables(session_factory) -> None:
         )
         session.commit()
 
+
 class TestData:
-    """ Creates exactly the rows a test neeeds, with readable nemes"""
+    """Creates exactly the rows a test neeeds, with readable nemes"""
 
-    __test__=False
+    __test__ = False
 
-    def __init__(self, session_factory)-> None:
+    def __init__(self, session_factory) -> None:
         self.session_factory = session_factory
-        self._bank_account_id:int | None = None
+        self._bank_account_id: int | None = None
 
     def customer(self, name: str, kyc_status: str = "VERIFIED") -> int:
         with self.session_factory() as session:
@@ -120,11 +125,14 @@ class TestData:
         with self.session_factory() as session:
             return SqlAccountsRepository(session).balance(account_id)
 
+
 @pytest.fixture
 def data(session_factory) -> TestData:
     return TestData(session_factory)
 
+
 # API, wired to the containers database
+
 
 @pytest.fixture
 def client(session_factory):
@@ -137,6 +145,3 @@ def client(session_factory):
     app.dependency_overrides[get_session] = container_session
     yield TestClient(app)
     app.dependency_overrides.clear()
-
-
-

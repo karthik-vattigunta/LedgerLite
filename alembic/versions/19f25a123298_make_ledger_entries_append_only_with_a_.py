@@ -5,15 +5,14 @@ Revises: f24dc57dd96c
 Create Date: 2026-12-17 07:16:42.272837
 
 """
+
 from typing import Sequence, Union
 
 from alembic import op
-import sqlalchemy as sa
-
 
 # revision identifiers, used by Alembic.
-revision: str = '19f25a123298'
-down_revision: Union[str, Sequence[str], None] = 'f24dc57dd96c'
+revision: str = "19f25a123298"
+down_revision: Union[str, Sequence[str], None] = "f24dc57dd96c"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

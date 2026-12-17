@@ -12,10 +12,12 @@ from ledgerlite.tables import LedgerEntryRow
 pytestmark = pytest.mark.integration
 # every test in the file needs docker
 
+
 def test_migration_created_all_tables(session_factory):
     with session_factory() as session:
         tables = set(inspect(session.get_bind()).get_table_names())
     assert {"customers", "accounts", "transfers", "ledger_entries"} <= tables
+
 
 def test_transfer_is_saved_as_double_entry(data, session_factory):
     karthik = data.account(data.customer("Karthik"), balance="500.00")
@@ -37,6 +39,7 @@ def test_transfer_is_saved_as_double_entry(data, session_factory):
         ).all()
     assert unbalanced == []
 
+
 def test_duplicate_reference_is_rejected(data):
     karthik = data.account(data.customer("Karthik"), balance="500.00")
     vattigunta = data.account(data.customer("Vattigunta"))
@@ -45,6 +48,7 @@ def test_duplicate_reference_is_rejected(data):
         data.transfer(karthik, vattigunta, "40.00", "t-1")
     assert data.balance(karthik) == Decimal("460.00")
 
+
 def test_insufficient_funds_writes_nothing(data):
     karthik = data.account(data.customer("Karthik"), balance="30.00")
     vattigunta = data.account(data.customer("Vattigunta"))
@@ -52,6 +56,7 @@ def test_insufficient_funds_writes_nothing(data):
         data.transfer(karthik, vattigunta, "50.00", "t-1")
     assert data.balance(karthik) == Decimal("30.00")
     assert data.balance(vattigunta) == Decimal("0.00")
+
 
 def test_database_refuses_zero_amount(data, session_factory):
     data.account(data.customer("Karthik"), balance="100.00")
@@ -64,6 +69,7 @@ def test_database_refuses_zero_amount(data, session_factory):
                     "VALUES (1, 1, 'debit', 0, 'USD')"
                 )
             )
+
 
 def test_ledger_is_append_only(data, session_factory):
     karthik = data.account(data.customer("Karthik"), balance="100.00")
@@ -89,6 +95,7 @@ def test_api_against_postgres(data, client):
     assert client.post("/transfers", json=body).status_code == 409
     assert client.get(f"/accounts/{karthik}/balance").json()["balance"] == "460.00"
 
+
 def test_statement_pagination_against_postgres(data, client):
     karthik = data.account(data.customer("Karthik"), balance="500.00")
     vattigunta = data.account(data.customer("Vattigunta"))
@@ -103,4 +110,3 @@ def test_statement_pagination_against_postgres(data, client):
     assert len(page1["entries"]) == 2
     assert len(page2["entries"]) == 1
     assert page2["next_cursor"] is None
-
