@@ -6,22 +6,27 @@ Then open http://127.0.0.1:8000/docs
 """
 
 import base64
+import hashlib
 import logging
 from datetime import UTC, date, datetime
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from ..cache import BalanceCache, get_cache
 from ..db import get_session
 from ..enums import AccountType, Currency, Direction
 from ..errors import (
     AccountNotFoundError,
     CustomerNotFoundError,
     DuplicateTransferError,
+    IdempotencyKeyInUseError,
+    IdempotencyKeyMissingError,
+    IdempotencyKeyReusedError,
     InsufficientFundsError,
     LedgerError,
     UnverifiedCustomerError,
@@ -42,10 +47,15 @@ log = logging.getLogger("ledgerlite.api")
 
 app = FastAPI(title="LedgerLite Accounts API", version="0.2.0")
 
+v1 = APIRouter(prefix="/v1")  # every route below is registered on this router
 
-def get_service(session: Session = Depends(get_session)) -> AccountsService:
-    """Each request gets its own session -> repository -> service."""
-    return AccountsService(SqlAccountsRepository(session))
+
+def get_service(
+    session: Session = Depends(get_session),
+    cache: BalanceCache = Depends(get_cache),
+) -> AccountsService:
+    """Each request gets its own session -> repository -> service (+ the cache)."""
+    return AccountsService(SqlAccountsRepository(session), cache)
 
 
 # ---------------------------------------------------------------------------
@@ -61,6 +71,21 @@ DOMAIN_ERRORS = {
     DuplicateTransferError: (409, "duplicate-transfer", "Duplicate transfer"),
     InsufficientFundsError: (422, "insufficient-funds", "Insufficient funds"),
     UnverifiedCustomerError: (422, "unverified-customer", "Customer not verified"),
+    IdempotencyKeyMissingError: (
+        400,
+        "idempotency-key-missing",
+        "Idempotency-Key header required",
+    ),
+    IdempotencyKeyReusedError: (
+        422,
+        "idempotency-key-reused",
+        "Idempotency-Key reused with a different request",
+    ),
+    IdempotencyKeyInUseError: (
+        409,
+        "idempotency-key-in-use",
+        "Idempotency-Key is being used by another request",
+    ),
 }
 
 
@@ -119,12 +144,12 @@ def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
 # ---------------------------------------------------------------------------
 
 
-@app.get("/health")
+@v1.get("/health")
 def health() -> dict:
     return {"status": "ok"}
 
 
-@app.post("/accounts", status_code=201, response_model=AccountResponse)
+@v1.post("/accounts", status_code=201, response_model=AccountResponse)
 def open_account(
     body: OpenAccountRequest, service: AccountsService = Depends(get_service)
 ):
@@ -137,7 +162,7 @@ def open_account(
     )
 
 
-@app.get("/accounts/{account_id}/balance", response_model=BalanceResponse)
+@v1.get("/accounts/{account_id}/balance", response_model=BalanceResponse)
 def get_balance(account_id: int, service: AccountsService = Depends(get_service)):
     balance = service.balance(account_id)
     account = service.get_account(account_id)
@@ -163,7 +188,7 @@ def decode_cursor(cursor: str) -> tuple[datetime, int]:
         raise HTTPException(status_code=422, detail="cursor is not valid") from None
 
 
-@app.get("/accounts/{account_id}/transactions", response_model=StatementPage)
+@v1.get("/accounts/{account_id}/transactions", response_model=StatementPage)
 def statement(
     account_id: int,
     date_from: date | None = Query(default=None, alias="from"),
@@ -199,17 +224,44 @@ def statement(
     )
 
 
-@app.post("/transfers", status_code=201, response_model=TransferResponse)
+def require_idempotency_key(key: str | None) -> str:
+    if key is None or not key.strip():
+        raise IdempotencyKeyMissingError(
+            "Send an Idempotency-Key header (for example a UUID) with every transfer."
+        )
+    if len(key) > 255:
+        raise IdempotencyKeyMissingError(
+            "Idempotency-Key must be 255 characters or less."
+        )
+    return key
+
+
+def fingerprint(body: TransferRequest) -> str:
+    """SHA-256 of the request body: same body -> same fingerprint."""
+    return hashlib.sha256(body.model_dump_json().encode()).hexdigest()
+
+
+@v1.post("/transfers", status_code=201, response_model=TransferResponse)
 def create_transfer(
-    body: TransferRequest, service: AccountsService = Depends(get_service)
+    body: TransferRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    service: AccountsService = Depends(get_service),
 ):
-    row = service.transfer(
-        body.from_account_id, body.to_account_id, body.amount, body.reference
+    key = require_idempotency_key(idempotency_key)
+    status, saved_body, replayed = service.transfer_once(
+        key,
+        fingerprint(body),
+        body.from_account_id,
+        body.to_account_id,
+        body.amount,
+        body.reference,
     )
-    return TransferResponse(
-        reference=row.reference,
-        from_account_id=row.from_account_id,
-        to_account_id=row.to_account_id,
-        amount=f"{row.amount:.2f}",
-        currency=Currency(row.currency),
+    return JSONResponse(
+        saved_body,
+        status_code=status,
+        headers={"Idempotent-Replayed": "true" if replayed else "false"},
     )
+
+
+# Register the /v1 routes on the app. This line must stay BELOW all the routes.
+app.include_router(v1)
