@@ -1,5 +1,6 @@
 """Integration tests: the real repository, real SQL and real constraints."""
 
+import uuid
 from decimal import Decimal
 
 import pytest
@@ -16,7 +17,13 @@ pytestmark = pytest.mark.integration
 def test_migration_created_all_tables(session_factory):
     with session_factory() as session:
         tables = set(inspect(session.get_bind()).get_table_names())
-    assert {"customers", "accounts", "transfers", "ledger_entries"} <= tables
+    assert {
+        "customers",
+        "accounts",
+        "transfers",
+        "ledger_entries",
+        "idempotency_keys",
+    } <= tables
 
 
 def test_transfer_is_saved_as_double_entry(data, session_factory):
@@ -91,9 +98,12 @@ def test_api_against_postgres(data, client):
         "amount": "40.00",
         "reference": "api-1",
     }
-    assert client.post("/transfers", json=body).status_code == 201
-    assert client.post("/transfers", json=body).status_code == 409
-    assert client.get(f"/accounts/{karthik}/balance").json()["balance"] == "460.00"
+    first = {"Idempotency-Key": str(uuid.uuid4())}
+    second = {"Idempotency-Key": str(uuid.uuid4())}
+    assert client.post("/v1/transfers", json=body, headers=first).status_code == 201
+    assert client.post("/v1/transfers", json=body, headers=second).status_code == 409
+    r = client.get(f"/v1/accounts/{karthik}/balance")
+    assert r.json()["balance"] == "460.00"
 
 
 def test_statement_pagination_against_postgres(data, client):
@@ -103,7 +113,7 @@ def test_statement_pagination_against_postgres(data, client):
     data.transfer(karthik, vattigunta, "10.00", "t-2")
     # Karthik's entries: deposit 500, debit 40, debit 10
 
-    url = f"/accounts/{karthik}/transactions"
+    url = f"/v1/accounts/{karthik}/transactions"
     page1 = client.get(url, params={"limit": 2}).json()
     page2 = client.get(url, params={"limit": 2, "cursor": page1["next_cursor"]}).json()
 

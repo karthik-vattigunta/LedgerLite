@@ -11,8 +11,14 @@ from sqlalchemy import case, func, select, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .errors import DuplicateTransferError
-from .tables import AccountRow, CustomerRow, LedgerEntryRow, TransferRow
+from .errors import DuplicateTransferError, IdempotencyKeyInUseError
+from .tables import (
+    AccountRow,
+    CustomerRow,
+    IdempotencyKeyRow,
+    LedgerEntryRow,
+    TransferRow,
+)
 
 
 class SqlAccountsRepository:
@@ -140,7 +146,36 @@ class SqlAccountsRepository:
         stmt = stmt.order_by(LedgerEntryRow.created_at, LedgerEntryRow.id).limit(limit)
         return list(self.session.scalars(stmt))
 
-        # ---- transaction ----------------------------------------------------------
+    def get_idempotency_record(self, key: str) -> IdempotencyKeyRow | None:
+        return self.session.get(IdempotencyKeyRow, key)
+
+    def save_idempotency_record(
+        self, key: str, request_hash: str, status_code: int, response_body: dict
+    ) -> None:
+        """Add the saved response to the CURRENT transaction (commit saves it).
+
+        The key is the PRIMARY KEY, so if another request already saved this key,
+        Postgres refuses the INSERT and we raise IdempotencyKeyInUseError.
+        """
+        self.session.add(
+            IdempotencyKeyRow(
+                key=key,
+                request_hash=request_hash,
+                status_code=status_code,
+                response_body=response_body,
+            )
+        )
+        try:
+            self.session.flush()
+        except IntegrityError as exc:
+            if "idempotency_keys_pkey" in str(exc.orig):
+                raise IdempotencyKeyInUseError(key) from exc
+            raise
+
+    # ---- transaction ----------------------------------------------------------
 
     def commit(self) -> None:
         self.session.commit()
+
+    def rollback(self) -> None:
+        self.session.rollback()

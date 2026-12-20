@@ -84,3 +84,29 @@ class DuplicateTransferError(LedgerError):
     def __init__(self, reference: str):
         self.reference = reference
         super().__init__(f"Transfer reference {reference} was already used")
+
+
+class IdempotencyKeyMissingError(LedgerError):
+    """Post /transfers was called without a usable Idempotency-key header."""
+
+    def __init__(self, reason: str):
+        self.reason = reason
+        super().__init__(reason)
+
+
+class IdempotencyKeyReusedError(LedgerError):
+    """The same Idempotency-Key was sent again, but with a DIFFERENT request body."""
+
+    def __init__(self, key: str):
+        self.key = key
+        super().__init__(
+            f"Idempotency-Key {key} was already used for a different request"
+        )
+
+
+class IdempotencyKeyInUseError(LedgerError):
+    """Two requests with the same Idempotency-Key tried to save at the same time."""
+
+    def __init__(self, key: str):
+        self.key = key
+        super().__init__(f"Idempotency-Key {key} is already being used")

@@ -14,9 +14,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from testcontainers.community.postgres import PostgresContainer
+from testcontainers.community.redis import RedisContainer
 
 from alembic import command
 from ledgerlite.api.main import app
+from ledgerlite.cache import BalanceCache, configure_cache, get_cache
 from ledgerlite.db import get_session
 from ledgerlite.enums import AccountType, Currency
 from ledgerlite.repositories import SqlAccountsRepository
@@ -24,6 +26,7 @@ from ledgerlite.service import AccountsService
 from ledgerlite.tables import CustomerRow
 
 IMAGE = "pgvector/pgvector:pg17"
+REDIS_IMAGE = "redis:7-alpine"
 
 
 @pytest.fixture(scope="session")
@@ -53,10 +56,29 @@ def clean_tables(session_factory) -> None:
     with session_factory() as session:
         session.execute(
             text(
-                "TRUNCATE ledger_entries, transfers, accounts, customers RESTART IDENTITY CASCADE"
+                "TRUNCATE idempotency_keys, ledger_entries, transfers, accounts, "
+                "customers RESTART IDENTITY CASCADE"
             )
         )
         session.commit()
+
+
+@pytest.fixture(scope="session")
+def redis_client():
+    """Start ONE real Redis container for the whole run (only if a test asks)."""
+    with RedisContainer(REDIS_IMAGE) as container:
+        yield container.get_client(decode_responses=True)
+
+
+@pytest.fixture
+def redis_cache(redis_client) -> Iterator[BalanceCache]:
+    """Plug a real Redis cache into the app for one test, then unplug it."""
+    redis_client.flushdb()  # every test starts with an empty cache
+    previous = get_cache()
+    cache = BalanceCache(redis_client)
+    configure_cache(cache)
+    yield cache
+    configure_cache(previous)
 
 
 class TestData:

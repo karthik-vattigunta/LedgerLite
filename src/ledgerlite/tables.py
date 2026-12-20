@@ -9,10 +9,12 @@ from sqlalchemy import (
     ForeignKey,
     Identity,
     Index,
+    Integer,
     Numeric,
     Text,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -113,3 +115,19 @@ class LedgerEntryRow(Base):
     )
 
     transfer: Mapped["TransferRow"] = relationship(back_populates="entries")
+
+
+class IdempotencyKeyRow(Base):
+    """one row per idempotency key : the response we sent the first time
+
+    Saved in the same transcation as a transfer: both are saved or neither"""
+
+    __tablename__ = "idempotency_keys"
+
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    request_hash: Mapped[str] = mapped_column(Text)
+    status_code: Mapped[int] = mapped_column(Integer)
+    response_body: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )

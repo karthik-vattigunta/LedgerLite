@@ -12,3 +12,9 @@ def database_url() -> str:
             "export DATABASE_URL=postgresql+psycopg://ledger:ledger@localhost:5432/ledgerlite"
         )
     return url
+
+
+def redis_url() -> str | None:
+    """the redis address, eg redis://localhost:6379/0"""
+
+    return os.environ.get("REDIS_URL") or None

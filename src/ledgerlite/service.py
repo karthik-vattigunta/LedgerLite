@@ -8,11 +8,14 @@ import secrets
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
+from .cache import BalanceCache
 from .enums import AccountType, Currency, KYCStatus
 from .errors import (
     AccountNotFoundError,
     CustomerNotFoundError,
     DuplicateTransferError,
+    IdempotencyKeyInUseError,
+    IdempotencyKeyReusedError,
     InsufficientFundsError,
     InvalidMoneyError,
 )
@@ -32,9 +35,24 @@ def to_domain_account(row) -> Account:
     )
 
 
+NO_CACHE = BalanceCache(None)
+
+
+def transfer_summary(row) -> dict:
+    """The result of a transfer as JSON-ready data. The api sends exactly this and the idempotency table stores exactly this , so a retry gets the same"""
+    return {
+        "reference": row.reference,
+        "from_account_id": row.from_account_id,
+        "to_account_id": row.to_account_id,
+        "amount": f"{row.amount:.2f}",
+        "currency": row.currency,
+    }
+
+
 class AccountsService:
-    def __init__(self, repo) -> None:
+    def __init__(self, repo, cache: BalanceCache = NO_CACHE) -> None:
         self.repo = repo
+        self.cache = cache
 
     # ---- accounts -------------------------------------------------------------
 
@@ -57,8 +75,15 @@ class AccountsService:
         return row
 
     def balance(self, account_id: int) -> Decimal:
+        """Cache-aside: try Redis first, on a miss ask the ledger and remember it.
+        For DISPLAY only. transfer() below never uses this method."""
+        cached = self.cache.get(account_id)
+        if cached is not None:
+            return cached
         self.get_account(account_id)  # 404 if it doesn't exist
-        return self.repo.balance(account_id)
+        value = self.repo.balance(account_id)
+        self.cache.set(account_id, value)
+        return value
 
     def statement(
         self,
@@ -74,7 +99,12 @@ class AccountsService:
     # ---- transfers --------------------------------------------------------------
 
     def transfer(
-        self, from_account_id: int, to_account_id: int, amount: str, reference: str
+        self,
+        from_account_id: int,
+        to_account_id: int,
+        amount: str,
+        reference: str,
+        idempotency: tuple[str, str] | None = None,
     ):
         """One transaction: lock -> check -> write -> commit.
 
@@ -121,5 +151,53 @@ class AccountsService:
             money.amount,
             money.currency.value,
         )
+        if idempotency is not None:
+            key, request_hash = idempotency
+            self.repo.save_idempotency_record(
+                key, request_hash, 201, transfer_summary(row)
+            )
         self.repo.commit()
         return row
+
+    def transfer_once(
+        self,
+        key: str,
+        request_hash: str,
+        from_account_id: int,
+        to_account_id: int,
+        amount: str,
+        reference: str,
+    ) -> tuple[int, dict, bool]:
+        """Idempotent transfer. Returns (status_code, body, replayed).
+
+        Same key + same body again  -> the SAVED response, no money moves.
+        Same key + different body   -> IdempotencyKeyReusedError (422).
+        """
+        saved = self.repo.get_idempotency_record(key)
+        if saved is not None:
+            return self._replay(saved, key, request_hash)
+
+        try:
+            row = self.transfer(
+                from_account_id,
+                to_account_id,
+                amount,
+                reference,
+                idempotency=(key, request_hash),
+            )
+        except (DuplicateTransferError, IdempotencyKeyInUseError):
+            # Two copies of the same request arrived at the same moment. The
+            # other one won and committed first. Load what it saved and replay.
+            self.repo.rollback()
+            saved = self.repo.get_idempotency_record(key)
+            if saved is None:
+                raise  # a real duplicate reference with another key -> 409
+            return self._replay(saved, key, request_hash)
+
+        return 201, transfer_summary(row), False
+
+    @staticmethod
+    def _replay(saved, key: str, request_hash: str) -> tuple[int, dict, bool]:
+        if saved.request_hash != request_hash:
+            raise IdempotencyKeyReusedError(key)
+        return saved.status_code, saved.response_body, True

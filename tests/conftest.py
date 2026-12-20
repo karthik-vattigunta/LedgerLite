@@ -14,9 +14,16 @@ from decimal import Decimal
 import pytest
 
 from ledgerlite.enums import AccountType, Currency, Direction, KYCStatus
+from ledgerlite.errors import IdempotencyKeyInUseError
 from ledgerlite.models import Account, Customer, LedgerEntry
 from ledgerlite.money import Money
-from ledgerlite.tables import AccountRow, CustomerRow, LedgerEntryRow, TransferRow
+from ledgerlite.tables import (
+    AccountRow,
+    CustomerRow,
+    IdempotencyKeyRow,
+    LedgerEntryRow,
+    TransferRow,
+)
 
 # ---- domain fixtures (used by test_ledger_rules.py) -------------------------
 
@@ -61,6 +68,7 @@ class InMemoryAccountsRepository:
         self.accounts: dict[int, AccountRow] = {}
         self.transfers: dict[str, TransferRow] = {}
         self.entries: list[LedgerEntryRow] = []
+        self.idempotency: dict[str, IdempotencyKeyRow] = {}
 
     # -- setup helpers (tests only) --
 
@@ -171,8 +179,26 @@ class InMemoryAccountsRepository:
             rows = [e for e in rows if (e.created_at, e.id) > after]
         return rows[:limit]
 
+    def get_idempotency_record(self, key: str) -> IdempotencyKeyRow | None:
+        return self.idempotency.get(key)
+
+    def save_idempotency_record(
+        self, key: str, request_hash: str, status_code: int, response_body: dict
+    ) -> None:
+        if key in self.idempotency:  # like the PRIMARY KEY in Postgres
+            raise IdempotencyKeyInUseError(key)
+        self.idempotency[key] = IdempotencyKeyRow(
+            key=key,
+            request_hash=request_hash,
+            status_code=status_code,
+            response_body=response_body,
+        )
+
     def commit(self) -> None:
         pass  # nothing to commit in memory
+
+    def rollback(self) -> None:
+        pass  # nothing to undo in memory
 
 
 @pytest.fixture
