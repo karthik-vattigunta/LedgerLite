@@ -1,0 +1,23 @@
+# Never bake secrets into an image
+.env
+.env.*
+
+# Local environments, caches, editor files
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.idea/
+.vscode/
+.DS_Store
+
+# Not needed to run the app
+.git/
+.github/
+tests/
+scripts/
+docs/
+Dockerfile*
