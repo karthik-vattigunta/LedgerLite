@@ -26,6 +26,9 @@ RUN useradd --create-home --uid 10001 ledger
 
 WORKDIR /app
 COPY --from=builder --chown=ledger:ledger /app/.venv /app/.venv
+# Migrations ship inside the image, so the same image can run `alembic upgrade head`
+COPY --chown=ledger:ledger alembic.ini ./
+COPY --chown=ledger:ledger alembic/ ./alembic/
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
