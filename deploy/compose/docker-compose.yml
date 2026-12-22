@@ -1,0 +1,89 @@
+# LedgerLite local stack: accounts-service + Postgres + Redis.
+# Start order: db healthy -> migrate -> seed, and migrate + redis -> accounts.
+
+name: ledgerlite
+
+# Shared settings for every service that runs OUR image (a YAML anchor)
+x-app: &app
+  build:
+    context: ../..          # the repo root, where the Dockerfile lives
+    dockerfile: Dockerfile
+  image: ledgerlite-accounts:dev
+  environment:
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    REDIS_URL: redis://redis:6379/0
+  networks: [backend]
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:                                   # one-shot: creates/updates tables, then exits
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  seed:                                      # one-shot: loads demo data ONCE
+    image: pgvector/pgvector:pg17            # used only for its `psql` tool
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+    volumes:
+      - ../../docs/seeds.sql:/seed/seeds.sql:ro
+    command:
+      - sh
+      - -c
+      - |
+        if [ "$$(psql -tAc 'SELECT count(*) FROM customers')" = "0" ]; then
+          psql -q -v ON_ERROR_STOP=1 -f /seed/seeds.sql && echo "seed: loaded"
+        else
+          echo "seed: data already there, skipping"
+        fi
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [backend]
+    restart: "no"
+
+  accounts:                                  # the API (uses the Dockerfile's HEALTHCHECK)
+    <<: *app
+    ports:
+      - "8000:8000"                          # the ONLY port published to your Mac
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+
+networks:
+  backend:
