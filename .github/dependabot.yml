@@ -1,0 +1,37 @@
+#  Dependabot: opens the pr's when dependencies have new versions or security fixes.
+version: 2
+
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    scheadule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      python-minor-and-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "build"
+
+    #The Docker base image (python:3.13-slim in the Dockerfile)
+  - package-ecosystem: "docker"
+    directory: "/"
+    scheadule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "build"
+
+    #GitHub Actions used in .github/workflows/
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    scheadule:
+      interval: "weekly"
+      day: "monday"
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"
+
