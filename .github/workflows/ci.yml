@@ -5,7 +5,30 @@ on:
     branches: [main]
   pull_request:
 
+# Least privilege: every job can only READ the repo unless it asks for more.
+permissions:
+  contents: read
+
 jobs:
+  guard:
+    name: Secrets + card numbers
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth:0
+
+      - name: No card numbers in the code (PCI DSS)
+        run: python3 scripts/check_card_numbers.py
+
+      - name: No secrets in the code or history (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
   unit:
     name: Lint + unit tests
     runs-on: ubuntu-latest
