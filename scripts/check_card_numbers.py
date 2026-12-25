@@ -48,7 +48,9 @@ def mask(pan: str) -> str:
 
 
 def tracked_files() -> list[str]:
-    out = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True)
+    out = subprocess.run(
+        ["git", "ls-files"], capture_output=True, text=True, check=True
+    )
     return out.stdout.splitlines()
 
 
