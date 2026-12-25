@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth:0
+          fetch-depth: 0
 
       - name: No card numbers in the code (PCI DSS)
         run: python3 scripts/check_card_numbers.py
