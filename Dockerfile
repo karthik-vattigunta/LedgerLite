@@ -24,6 +24,9 @@ FROM python:3.13-slim AS runtime
 
 RUN useradd --create-home --uid 10001 ledger
 
+# The app runs from /app/.venv, so pip is never used at runtime. Removing it
+# also removes pip's old private copies of urllib3/msgpack that Trivy flagged.
+RUN python -m pip uninstall -y pip
 WORKDIR /app
 COPY --from=builder --chown=ledger:ledger /app/.venv /app/.venv
 # Migrations ship inside the image, so the same image can run `alembic upgrade head`
