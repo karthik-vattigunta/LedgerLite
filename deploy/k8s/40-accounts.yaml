@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: accounts
+  namespace: ledgerlite
+spec:
+  replicas: 2                       # 2 copies: one can die and the API stays up
+  selector:
+    matchLabels:
+      app: accounts
+  template:
+    metadata:
+      labels:
+        app: accounts
+    spec:
+      securityContext:
+        runAsNonRoot: true          # Kubernetes refuses to start it as root
+        runAsUser: 10001
+      containers:
+        - name: accounts
+          image: ledgerlite-accounts:dev
+          ports:
+            - containerPort: 8000
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: ledgerlite-config
+                  key: POSTGRES_DB
+            - name: DATABASE_URL
+              value: postgresql+psycopg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
+            - name: REDIS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: ledgerlite-config
+                  key: REDIS_URL
+          readinessProbe:           # "can this pod take requests?"
+            httpGet:
+              path: /v1/health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:            # "is it stuck? then restart it"
+            httpGet:
+              path: /v1/health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:               # what the pod is guaranteed
+              cpu: 100m
+              memory: 128Mi
+            limits:                 # the most it may use
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: accounts
+  namespace: ledgerlite
+spec:
+  selector:
+    app: accounts
+  ports:
+    - port: 8000
+      targetPort: 8000
