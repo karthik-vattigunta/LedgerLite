@@ -1,0 +1,8 @@
+# Dev runs only 1 copy of the API (saves laptop CPU/memory).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: accounts
+  namespace: ledgerlite
+spec:
+  replicas: 1

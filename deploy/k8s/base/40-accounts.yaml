@@ -5,6 +5,12 @@ metadata:
   namespace: ledgerlite
 spec:
   replicas: 2                       # 2 copies: one can die and the API stays up
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  revisionHistoryLimit: 5
   selector:
     matchLabels:
       app: accounts
@@ -44,6 +50,12 @@ spec:
                 configMapKeyRef:
                   name: ledgerlite-config
                   key: REDIS_URL
+          startupProbe:
+            httpGet:
+              path: /v1/health
+              port: 8000
+            periodSeconds: 2
+            failureThreshold: 30
           readinessProbe:           # "can this pod take requests?"
             httpGet:
               path: /v1/health

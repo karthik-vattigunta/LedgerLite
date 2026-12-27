@@ -6,6 +6,9 @@ metadata:
 spec:
   backoffLimit: 4                 # retry up to 4 times (e.g. if Postgres isn't ready yet)
   template:
+    metadata:
+      labels:
+        app: accounts-migrate
     spec:
       restartPolicy: OnFailure
       containers:

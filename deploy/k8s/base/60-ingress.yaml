@@ -1,0 +1,19 @@
+# Route http://ledgerlite.local/v1/... to the accounts Service.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: accounts
+  namespace: ledgerlite
+spec:
+  ingressClassName: traefik      # which ingress controller handles this rule
+  rules:
+    - host: ledgerlite.local     # requests for this host name...
+      http:
+        paths:
+          - path: /v1            # ...whose path starts with /v1...
+            pathType: Prefix
+            backend:             # ...go to this Service and port
+              service:
+                name: accounts
+                port:
+                  number: 8000
