@@ -71,6 +71,35 @@ services:
     networks: [backend]
     restart: "no"
 
+  kafka: # Kafka in KRaft mode (no ZooKeeper)
+    image: apache/kafka:4.1.1
+    ports:
+      - "9094:9094"                          # EXTERNAL door, for scripts on your Mac
+    environment:
+      # This one container is both a broker (stores events) and a controller (KRaft)
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # Three "doors": controller, internal (containers), external (your Mac)
+      KAFKA_LISTENERS: CONTROLLER://localhost:9093,INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # Single broker, so every copy count is 1 (production uses 3)
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      # Rebalance right away when a consumer joins (good for today's experiments)
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Topics are created on purpose, never by a typo in a script
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    networks: [ backend ]
+    healthcheck:
+      test: [ "CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1" ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
   accounts:                                  # the API (uses the Dockerfile's HEALTHCHECK)
     <<: *app
     ports:
